@@ -549,7 +549,7 @@ def convert_ply_to_glb(ply_path: str, output_path: str = None, compress: bool = 
     # 创建glTF结构 - 根据用户提供的结构进行调整
     gltf = {
         "asset": {
-            "generator": "GISBox",  # 与用户提供的结构保持一致
+            "generator": "jky",  # 与用户提供的结构保持一致
             "version": "2.0"
         },
         "extensionsUsed": [
@@ -663,6 +663,63 @@ def convert_ply_to_glb(ply_path: str, output_path: str = None, compress: bool = 
     print(f"总大小: {total_size} 字节")
     return True
 
+
+def process_fileJson(input_path, output_dir):
+    input_path = Path(input_path)
+    output_file = output_dir 
+    
+    if input_path.suffix.lower() == '.json':
+        # 处理JSON文件
+        try:
+            with open(input_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            
+            # 修改extensions
+            if 'extensions' not in data:
+                data['extensions'] = {}
+            
+            # 设置3DTILES_content_gltf扩展
+            data['extensions']['3DTILES_content_gltf'] = {
+                "extensionsRequired": [
+                    "KHR_gaussian_splatting",
+                    "KHR_gaussian_splatting_compression_spz_2"
+                ],
+                "extensionsUsed": [
+                    "KHR_gaussian_splatting",
+                    "KHR_gaussian_splatting_compression_spz_2"
+                ]
+            }
+            
+            # 添加全局extensionsRequired和extensionsUsed
+            if 'extensionsRequired' not in data:
+                data['extensionsRequired'] = []
+            if 'extensionsUsed' not in data:
+                data['extensionsUsed'] = []
+            
+            # 添加3DTILES_content_gltf到全局extensionsRequired和extensionsUsed
+            if "3DTILES_content_gltf" not in data['extensionsRequired']:
+                data['extensionsRequired'].append("3DTILES_content_gltf")
+            if "3DTILES_content_gltf" not in data['extensionsUsed']:
+                data['extensionsUsed'].append("3DTILES_content_gltf")
+            
+            # 将JSON转换为字符串并替换.ply为.glb
+            json_str = json.dumps(data, indent=2)
+            json_str = json_str.replace('.ply', '.glb')
+            
+            # 写入输出文件
+            with open(output_file, 'w', encoding='utf-8') as f:
+                f.write(json_str)
+            
+            print(f"处理JSON文件: {input_path} -> {output_file}")
+        except Exception as e:
+            print(f"处理JSON文件失败: {input_path}, 错误: {e}")
+            # 失败时回退到复制原始文件
+            shutil.copy2(str(input_path), str(output_file))
+    else:
+        # 非JSON文件，直接复制
+        shutil.copy2(str(input_path), str(output_file))
+        print(f"复制文件: {input_path} -> {output_file}")
+
 def process_file(input_path: str, output_dir: str, compress: bool = True):
     """
     处理单个文件：如果是PLY则转换为GLB，否则复制
@@ -686,8 +743,9 @@ def process_file(input_path: str, output_dir: str, compress: bool = True):
     else:
         # 不是PLY文件，直接复制
         output_file = output_dir / input_path.name
-        shutil.copy2(str(input_path), str(output_file))
-        print(f"复制文件: {input_path} -> {output_file}")
+        process_fileJson(str(input_path), str(output_file))
+        # shutil.copy2(str(input_path), str(output_file))
+        # print(f"复制文件: {input_path} -> {output_file}")
         return True
 
 def batch_process(input_path: str, output_path: str, compress: bool = True):
@@ -732,8 +790,10 @@ def batch_process(input_path: str, output_path: str, compress: bool = True):
 
 if __name__ == "__main__":
     # 示例使用 - 批量处理
-    input_path = r"C:\Users\Administrator\Desktop\3dtiles"
-    output_path = r"C:\Users\Administrator\Desktop\3dtiles_converted"
+    input_path = r"E:\yantaiDATA\文博苑高斯3dtils\Data"
+    output_path = r"E:\yantaiDATA\result"
+    # input_path = r"C:\Users\Administrator\Desktop\3dtiles"
+    # output_path = r"C:\Users\Administrator\Desktop\3dtiles_converted"
     
     success = batch_process(input_path, output_path, compress=True)
     
